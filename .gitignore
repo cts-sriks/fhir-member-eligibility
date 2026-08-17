@@ -1,0 +1,14 @@
+# Claude Code agent folder — may contain credentials/auth tokens.
+# Skills are tracked; local settings and any secrets are not.
+.claude/settings.local.json
+.claude/.credentials.json
+
+# Spec Kit local options
+.specify/init-options.json
+
+# OS / editor cruft
+Thumbs.db
+.DS_Store
+*.swp
+.idea/
+.vscode/

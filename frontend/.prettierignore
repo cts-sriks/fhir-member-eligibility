@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+
+# Generated from contracts/rest-api.yaml (T058) — regenerate, don't hand-format.
+src/api/generated/

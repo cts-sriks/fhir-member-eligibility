@@ -1,0 +1,135 @@
+/*
+ * Design tokens.
+ *
+ * The visual language is chosen for the actual context of use: a service representative reading this
+ * while a member waits on the phone. That rules out a few things people usually reach for —
+ *
+ *   - No decorative gradients or heavy shadows. They cost scanning speed and buy nothing here.
+ *   - Low chroma everywhere except status. When only the answer is saturated, the eye lands on the
+ *     answer, which is the one thing that must be readable at a glance.
+ *   - Generous line height and a restrained type scale. This screen is read aloud from.
+ *
+ * Colour is never the only carrier of meaning. Every status also has a text label and a distinct
+ * glyph, because roughly 1 in 12 men has a colour vision deficiency, and because a determination that
+ * reads correctly only in colour would read wrongly when printed or screenshotted into a ticket.
+ */
+
+:root {
+  /* Ink and paper. A slightly warm neutral rather than pure grey — easier on the eye over a shift. */
+  --c-ink-900: #14181f;
+  --c-ink-700: #2f3742;
+  --c-ink-500: #5a6472;
+  --c-ink-400: #7b8593;
+  --c-ink-200: #d7dce3;
+  --c-ink-100: #e9edf2;
+  --c-paper: #fbfcfd;
+  --c-surface: #ffffff;
+
+  /* One accent, used sparingly: focus rings, the primary action, active borders. */
+  --c-accent-700: #10525c;
+  --c-accent-600: #14707e;
+  --c-accent-500: #1a8b9c;
+  --c-accent-100: #e2f2f4;
+
+  /* Status. Paired fg/bg/border so contrast is deliberate rather than incidental. */
+  --c-ok-fg: #10492a;
+  --c-ok-bg: #e8f6ed;
+  --c-ok-br: #a9d9bd;
+
+  --c-warn-fg: #6b4708;
+  --c-warn-bg: #fdf4e3;
+  --c-warn-br: #e8cf9b;
+
+  --c-stop-fg: #7a1f1f;
+  --c-stop-bg: #fdeded;
+  --c-stop-br: #e7b4b4;
+
+  /* Neutral status: "we could not find this person" and "we could not determine". Deliberately NOT
+     red — those are not statements about anyone's coverage, and red would read as a denial. */
+  --c-info-fg: #26313d;
+  --c-info-bg: #eef2f6;
+  --c-info-br: #cbd4de;
+
+  /* A 4px rhythm. Enough steps to be useful, few enough to stay consistent. */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-lg: 1.125rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 1.875rem;
+
+  /* Tabular figures matter: member IDs, dates, and money must align down a column and must never let
+     a 0 and an O look alike. */
+  --f-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --shadow-sm: 0 1px 2px rgba(20, 24, 31, 0.06);
+  --shadow-md: 0 2px 8px rgba(20, 24, 31, 0.08);
+  --ring: 0 0 0 3px var(--c-accent-100);
+}
+
+/*
+ * Dark mode follows the OS preference. Included because some operations floors run dim, and because a
+ * tool that ignores the setting looks broken next to everything else on the desktop.
+ *
+ * Status backgrounds are darkened rather than inverted, so the semantic mapping a representative has
+ * learned (green means covered) survives the switch.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-ink-900: #eef2f7;
+    --c-ink-700: #c8d1dc;
+    --c-ink-500: #9aa5b3;
+    --c-ink-400: #7d8896;
+    --c-ink-200: #333b46;
+    --c-ink-100: #262d36;
+    --c-paper: #14181f;
+    --c-surface: #1b2027;
+
+    --c-accent-700: #7fd3de;
+    --c-accent-600: #5cc2d0;
+    --c-accent-500: #46b0bf;
+    --c-accent-100: #16323a;
+
+    --c-ok-fg: #a8e6c1;
+    --c-ok-bg: #14301f;
+    --c-ok-br: #2c5c3d;
+
+    --c-warn-fg: #f0d49a;
+    --c-warn-bg: #322713;
+    --c-warn-br: #5e4a1f;
+
+    --c-stop-fg: #f3b6b6;
+    --c-stop-bg: #351a1a;
+    --c-stop-br: #5f2e2e;
+
+    --c-info-fg: #ccd6e0;
+    --c-info-bg: #22282f;
+    --c-info-br: #39424d;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Respect a reduced-motion preference. Nothing here needs animation to be understood. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Eligibility service — single Maven module.
+
+  Deliberately NOT a multi-module reactor. Constitution Principle I is non-negotiable, and ArchUnit
+  rules over package boundaries give the same protection as module boundaries without the reactor's
+  cost. See plan.md § Structure Decision.
+
+  Every dependency below is justified in plan.md § Complexity Tracking or is a direct requirement of a
+  functional requirement. Adding one requires written justification (Principle I).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.4.1</version>
+    <relativePath/>
+  </parent>
+
+  <!-- TODO(PROJECT_NAME): placeholder pending the constitution's unresolved project name (T136). -->
+  <groupId>com.example.eligibility</groupId>
+  <artifactId>eligibility-service</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <name>Member Eligibility Search</name>
+  <description>FHIR member eligibility search — Query Mode and Agent Mode</description>
+
+  <properties>
+    <!-- Java 17, not 21: the target environment ships JDK 17 and Spring Boot 3.4 supports it.
+         Consequence for authors — pattern matching for switch is not final until 21, so sealed
+         hierarchies here are consumed with instanceof patterns rather than switch. -->
+    <java.version>17</java.version>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <hapi-fhir.version>7.4.0</hapi-fhir.version>
+    <anthropic.version>2.34.0</anthropic.version>
+    <archunit.version>1.3.0</archunit.version>
+    <wiremock.version>3.9.2</wiremock.version>
+    <logstash-encoder.version>8.0</logstash-encoder.version>
+    <spotless.version>2.44.0</spotless.version>
+  </properties>
+
+  <dependencies>
+    <!-- ============================================================ runtime -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <!-- FR-029/FR-035: authorization is enforced server-side, never by prompt instruction. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+    </dependency>
+
+    <!-- Audit store. JDBC only — no JPA: the audit path is insert-only against an append-only ledger
+         table, and an ORM's dirty-checking and merge semantics are meaningless there. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.microsoft.sqlserver</groupId>
+      <artifactId>mssql-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-sqlserver</artifactId>
+    </dependency>
+
+    <!-- FHIR R4 client. Constructed read-only; no write path exists (FR-018, Gate 7). -->
+    <dependency>
+      <groupId>ca.uhn.hapi.fhir</groupId>
+      <artifactId>hapi-fhir-structures-r4</artifactId>
+      <version>${hapi-fhir.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>ca.uhn.hapi.fhir</groupId>
+      <artifactId>hapi-fhir-client</artifactId>
+      <version>${hapi-fhir.version}</version>
+    </dependency>
+
+    <!-- Agent Mode. No provider abstraction over this SDK — that would be a speculative abstraction
+         with one caller (Principle I). -->
+    <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+      <version>${anthropic.version}</version>
+    </dependency>
+
+    <!-- Observability (Principle II). PHI is redacted at the appender, not post-processed. -->
+    <dependency>
+      <groupId>net.logstash.logback</groupId>
+      <artifactId>logstash-logback-encoder</artifactId>
+      <version>${logstash-encoder.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-tracing-bridge-otel</artifactId>
+    </dependency>
+
+    <!-- =============================================================== test -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Real FHIR server and real SQL Server in integration tests. Mocking the FHIR client was
+         rejected: mapping errors are the most likely defect class here and mocks would hide them. -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>mssqlserver</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Deterministic agent tests without token spend. Without this, every CI run costs money, which
+         Principle VII makes a defect rather than an annoyance. -->
+    <dependency>
+      <groupId>org.wiremock</groupId>
+      <artifactId>wiremock-standalone</artifactId>
+      <version>${wiremock.version}</version>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Enforcement for Gates 3 and 7. Without it, "no PHI in logs" and "no mutating tool" degrade to
+         code-review convention, and both are NON-NEGOTIABLE principle obligations. -->
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <version>${archunit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+
+      <!-- Unit + architecture tests. The eval tag is excluded here so ordinary CI stays fast and
+           spends no tokens; the eval profile below re-includes it. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <excludedGroups>eval</excludedGroups>
+        </configuration>
+      </plugin>
+
+      <!-- Integration tests (*IT). Separated from surefire so `mvn test` needs no Docker. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <excludedGroups>eval</excludedGroups>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Semantic lint only; Spotless owns formatting. See backend/checkstyle.xml for why the
+           ruleset is small. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <version>3.6.0</version>
+        <configuration>
+          <configLocation>${project.basedir}/checkstyle.xml</configLocation>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+          <violationSeverity>error</violationSeverity>
+          <failOnViolation>true</failOnViolation>
+        </configuration>
+        <executions>
+          <execution>
+            <id>checkstyle-validate</id>
+            <phase>validate</phase>
+            <goals><goal>check</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless.version}</version>
+        <configuration>
+          <java>
+            <palantirJavaFormat/>
+            <removeUnusedImports/>
+            <trimTrailingWhitespace/>
+            <endWithNewline/>
+          </java>
+        </configuration>
+        <executions>
+          <execution>
+            <goals><goal>check</goal></goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!--
+      Eval suite (Principle IV). Excluded from the default build because it makes real model calls and
+      therefore costs real tokens. Any change to a prompt, tool schema, tool description, or model
+      configuration must run this and report before/after numbers.
+
+        ./mvnw -pl backend verify -Peval      (requires ANTHROPIC_API_KEY)
+    -->
+    <profile>
+      <id>eval</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <excludedGroups combine.self="override"/>
+              <groups>eval</groups>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <excludedGroups combine.self="override"/>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

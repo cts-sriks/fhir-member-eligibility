@@ -1,0 +1,40 @@
+# Local development stack.
+#
+# HAPI FHIR only. The audit store is NOT here — it is the existing local SQL Server instance on
+# localhost:1433, provisioned by infra/sql-server/provision-local.sql. Standing up a second database
+# engine in a container when one already exists would be a dependency without a justification
+# (constitution Principle I).
+#
+# No real member data is used or permitted here. Synthetic seed only — see infra/synthetic-data/.
+
+name: eligibility-dev
+
+services:
+  hapi-fhir:
+    image: hapiproject/hapi:v7.4.0
+    container_name: eligibility-hapi-fhir
+    ports:
+      - "8090:8080"
+    environment:
+      # R4 is what the payer implementation guides target (research.md item 1).
+      hapi.fhir.fhir_version: R4
+      # Read-only from the application, but the seeder needs write access at setup time.
+      hapi.fhir.allow_multiple_delete: "false"
+      hapi.fhir.expunge_enabled: "false"
+      # Keep the container self-contained: H2 file store, no external database.
+      spring.datasource.url: jdbc:h2:file:/data/hapi;DB_CLOSE_ON_EXIT=FALSE
+      spring.datasource.driverClassName: org.h2.Driver
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirH2Dialect
+    volumes:
+      - hapi-data:/data
+    healthcheck:
+      # The application asserts the capability statement at startup (T034); this only gates the seeder.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/fhir/metadata > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  hapi-data:

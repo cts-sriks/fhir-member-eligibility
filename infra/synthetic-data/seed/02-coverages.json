@@ -1,0 +1,186 @@
+{
+  "resourceType": "Bundle",
+  "id": "seed-02-coverages",
+  "type": "transaction",
+  "meta": {
+    "tag": [{ "system": "http://example.org/tags", "code": "synthetic" }]
+  },
+  "entry": [
+    {
+      "fullUrl": "Coverage/cov-delgado-active",
+      "_comment": "ACTIVE, closed period. The happy path, and the inclusive-bounds case: active on both 2026-01-01 and 2026-12-31.",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-delgado-active",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-delgado-maria" },
+        "subscriber": { "reference": "Patient/pat-delgado-maria" },
+        "relationship": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/subscriber-relationship", "code": "self" }] },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2026-01-01", "end": "2026-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [
+          { "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/coverage-class", "code": "plan" }] }, "value": "PPO-GOLD-2026", "name": "Gold PPO 2026" },
+          { "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/coverage-class", "code": "group" }] }, "value": "GRP-4417" }
+        ]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-delgado-active" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-kowalski-active",
+      "_comment": "ACTIVE. Paired with a benefit line that has allowedMoney but NO usedMoney — the unavailable-remaining case (FR-024).",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-kowalski-active",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-kowalski-eva" },
+        "subscriber": { "reference": "Patient/pat-kowalski-eva" },
+        "relationship": { "coding": [{ "code": "self" }] },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2026-01-01", "end": "2026-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-GOLD-2026", "name": "Gold PPO 2026" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-kowalski-active" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-ferreira-terminated",
+      "_comment": "TERMINATED before today. Must yield COVERAGE_INACTIVE with the period still returned so a rep can explain why.",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-ferreira-terminated",
+        "status": "cancelled",
+        "beneficiary": { "reference": "Patient/pat-ferreira-lucas" },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2024-01-01", "end": "2025-06-30" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-SILVER-2024", "name": "Silver PPO 2024" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-ferreira-terminated" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-haddad-future",
+      "_comment": "NOT YET EFFECTIVE. Status active but the period starts in the future — inactive for any date before it.",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-haddad-future",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-haddad-noor" },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2027-01-01", "end": "2027-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-GOLD-2027", "name": "Gold PPO 2027" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-haddad-future" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-tanaka-openended",
+      "_comment": "OPEN-ENDED: no period.end. Absent end means still in force, NOT expired — conflating those is an FR-004 defect.",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-tanaka-openended",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-tanaka-hiro" },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2019-04-01" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-RETIREE", "name": "Retiree PPO" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-tanaka-openended" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-schmidt-primary",
+      "_comment": "COORDINATION OF BENEFITS, part 1 of 2. order=1 is primary.",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-schmidt-primary",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-schmidt-jonas" },
+        "subscriber": { "reference": "Patient/pat-schmidt-jonas" },
+        "relationship": { "coding": [{ "code": "self" }] },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2026-01-01", "end": "2026-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-GOLD-2026", "name": "Gold PPO 2026" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-schmidt-primary" }
+    },
+    {
+      "fullUrl": "Coverage/cov-schmidt-secondary",
+      "_comment": "COORDINATION OF BENEFITS, part 2 of 2. order=2 is secondary, and belongs to a DIFFERENT payer — also exercises payer-scope authorization (FR-029).",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-schmidt-secondary",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-schmidt-jonas" },
+        "payor": [{ "reference": "Organization/payer-other-health" }],
+        "period": { "start": "2026-01-01", "end": "2026-12-31" },
+        "order": 2,
+        "network": "OUT-OF-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "HMO-BASIC-2026", "name": "Basic HMO 2026" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-schmidt-secondary" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-schmidt-dependent",
+      "_comment": "Dependent coverage for a member with no identifier of her own — found only through the subscriber.",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-schmidt-dependent",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-schmidt-mila" },
+        "subscriber": { "reference": "Patient/pat-schmidt-jonas" },
+        "relationship": { "coding": [{ "code": "child" }] },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2026-02-14", "end": "2026-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-GOLD-2026", "name": "Gold PPO 2026" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-schmidt-dependent" }
+    },
+
+    {
+      "fullUrl": "Coverage/cov-nguyen-linh-active",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-nguyen-linh-active",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-nguyen-linh" },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2026-01-01", "end": "2026-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "PPO-GOLD-2026", "name": "Gold PPO 2026" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-nguyen-linh-active" }
+    },
+    {
+      "fullUrl": "Coverage/cov-nguyen-binh-active",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-nguyen-binh-active",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-nguyen-binh" },
+        "payor": [{ "reference": "Organization/payer-example-health" }],
+        "period": { "start": "2026-03-01", "end": "2026-12-31" },
+        "order": 1,
+        "network": "IN-NETWORK",
+        "class": [{ "type": { "coding": [{ "code": "plan" }] }, "value": "HMO-BASIC-2026", "name": "Basic HMO 2026" }]
+      },
+      "request": { "method": "PUT", "url": "Coverage/cov-nguyen-binh-active" }
+    }
+  ]
+}

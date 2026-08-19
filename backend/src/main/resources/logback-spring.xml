@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Structured logging with PHI redaction at the boundary (constitution Principle II, Gate 3).
+
+  Two things this configuration is responsible for:
+
+    1. Every log line is JSON with a run-correlated `inquiryId` from the MDC, so an inquiry can be
+       reconstructed from logs alone (Principle II).
+    2. PHI never reaches a log sink. Redaction happens here, in the encoder, NOT in post-processing —
+       a developer cannot bypass it by formatting a string before logging.
+
+  Redaction is layered, because no single mechanism is sufficient:
+    - Domain types refuse to stringify themselves (Member.toString() -> "Member[redacted]").
+    - An ArchUnit rule forbids passing a PHI-bearing type to a logger.
+    - PhiValueMasker catches identifier-shaped values anywhere in the JSON.
+    - Field-name masking below catches values a regex cannot recognise — names, and birth dates,
+      which are textually identical to service dates and so can only be told apart by their key.
+
+  The console appender uses %phimsg, not %msg. Using %msg there would silently bypass redaction.
+-->
+<configuration>
+
+  <conversionRule conversionWord="phimsg"
+                  converterClass="com.example.eligibility.observability.PhiRedactingConverter"/>
+
+  <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="eligibility"/>
+
+  <!-- Developer-facing console output. Plain text, still redacted. -->
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level [%X{inquiryId:-no-inquiry}] %logger{36} - %phimsg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- Machine-facing structured output. This is what ships to the log aggregator. -->
+  <appender name="JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>logs/application.json</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+      <fileNamePattern>logs/application-%d{yyyy-MM-dd}.%i.json.gz</fileNamePattern>
+      <maxFileSize>100MB</maxFileSize>
+      <maxHistory>14</maxHistory>
+      <totalSizeCap>5GB</totalSizeCap>
+    </rollingPolicy>
+
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <includeMdcKeyName>inquiryId</includeMdcKeyName>
+      <includeMdcKeyName>repId</includeMdcKeyName>
+      <includeMdcKeyName>mode</includeMdcKeyName>
+      <customFields>{"application":"${appName}"}</customFields>
+
+      <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+        <!-- Value-shaped PHI: member identifiers, SSNs, leaked bearer tokens. -->
+        <valueMasker class="com.example.eligibility.observability.PhiValueMasker"/>
+
+        <!--
+          Field-name PHI. These are the values a regex cannot identify:
+            - a name is just a word
+            - a birth date is indistinguishable from a service date without its key
+            - the verbatim question a rep typed may contain anything at all
+          The verbatim input belongs in the audit record, never here (FR-032).
+        -->
+        <path>*.memberId</path>
+        <path>*.member_id</path>
+        <path>*.familyName</path>
+        <path>*.givenName</path>
+        <path>*.name</path>
+        <path>*.birthDate</path>
+        <path>*.birth_date</path>
+        <path>*.dob</path>
+        <path>*.subscriberId</path>
+        <path>*.question</path>
+        <path>*.submittedCriteriaOrQuestion</path>
+        <path>*.criteria</path>
+      </jsonGeneratorDecorator>
+    </encoder>
+  </appender>
+
+  <!--
+    HAPI logs full request URLs, which carry member identifiers as search parameters. WARN keeps
+    those out of the log entirely rather than relying on the masker to catch them.
+  -->
+  <logger name="ca.uhn.fhir" level="WARN"/>
+  <logger name="org.hibernate" level="WARN"/>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="JSON"/>
+  </root>
+
+</configuration>

@@ -1,0 +1,128 @@
+# Eligibility service configuration.
+#
+# NO CREDENTIAL LITERALS IN THIS FILE. Every secret is an environment placeholder, per the
+# constitution's Operational Constraints ("credentials MUST be supplied via environment variables or a
+# secret manager; they MUST NOT be committed, logged, or embedded in prompts").
+#
+# Required environment for local development — see specs/001-fhir-eligibility-search/quickstart.md:
+#   AUDIT_DB_URL, AUDIT_DB_USER, AUDIT_DB_PASSWORD   (the LOW-PRIVILEGE application login, never sa)
+#   AUDIT_MIGRATION_USER, AUDIT_MIGRATION_PASSWORD   (DDL principal, used by Flyway only)
+#   ANTHROPIC_API_KEY                                (read by the SDK; eval suite only in dev)
+
+spring:
+  application:
+    name: eligibility-service
+
+  # Runtime datasource: the application principal. INSERT/SELECT only — the audit table is an
+  # append-only ledger table, so UPDATE/DELETE are refused by the engine as well as by DENY grants.
+  datasource:
+    url: ${AUDIT_DB_URL}
+    username: ${AUDIT_DB_USER}
+    password: ${AUDIT_DB_PASSWORD}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    hikari:
+      pool-name: audit-pool
+      maximum-pool-size: 20
+      connection-timeout: 3000
+      # Fail fast rather than queue: an audit write that cannot complete must surface as an error,
+      # never be dropped, because an inquiry with no audit record violates FR-030.
+      initialization-fail-timeout: 1
+
+  # Flyway runs under the migration principal so DDL rights never sit on the application login.
+  flyway:
+    enabled: true
+    url: ${AUDIT_DB_URL}
+    user: ${AUDIT_MIGRATION_USER:${AUDIT_DB_USER}}
+    password: ${AUDIT_MIGRATION_PASSWORD:${AUDIT_DB_PASSWORD}}
+    default-schema: audit
+    schemas: audit
+    locations: classpath:db/migration
+    # Migrations are reviewed artefacts; silent repair would defeat that.
+    validate-on-migrate: true
+    clean-disabled: true
+
+  # Production supplies a real identity provider here and Spring Boot autoconfigures a JwtDecoder
+  # that validates signature, issuer, and expiry. Left unset by default so a misconfigured deployment
+  # fails at startup rather than accepting unverified tokens.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:}
+
+eligibility:
+  # Development only, and only active under the "dev" profile — see DevJwtConfig.
+  dev:
+    jwt-secret: ${DEV_JWT_SECRET:}
+
+  # The source-of-record store, used under the "db" profile instead of a FHIR server.
+  #
+  # SELECT-ONLY for this principal, enforced by DENY grants in infra/sql-server/provision-source.sql.
+  # A separate database from the audit store on purpose: that one is append-only with a six-year
+  # retention, this one is operational member data. See SourceDataSourceConfig for the full reasoning.
+  source:
+    datasource:
+      url: ${SOURCE_DB_URL:}
+      username: ${SOURCE_DB_USER:}
+      password: ${SOURCE_DB_PASSWORD:}
+      driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+      hikari:
+        maximum-pool-size: 10
+        connection-timeout: 3000
+        # Fail fast: an unreachable source must surface as 502, never as an empty result set that
+        # would read as "no such member" during an outage (FR-036).
+        initialization-fail-timeout: 1
+      # NOTE: read-only is deliberately NOT a property here. FR-018 makes it invariant across every
+      # environment, so SourceDataSourceConfig sets it in code — a configurable flag would only create a
+      # way to get it wrong. See that class for the full reasoning.
+  fhir:
+    base-url: ${FHIR_BASE_URL:http://localhost:8090/fhir}
+    # Bounded timeouts and retries (FR-036, FR-037). Sized against SC-001 (3s p95) and SC-003 (5s p95).
+    connect-timeout-ms: 2000
+    search-timeout-ms: 3000
+    benefit-timeout-ms: 5000
+    max-retries: 2
+    retry-backoff-ms: 250
+
+  agent:
+    # Pinned, never a floating alias (constitution Operational Constraints).
+    model: claude-opus-5
+    # Starting point only. Sweep low/medium/high against the eval set — T129. Prior-model defaults
+    # do not transfer, and on this model low/medium are unusually strong.
+    effort: high
+    # max_tokens caps thinking AND response text together. Thinking is ON by default on this model,
+    # so a value sized around the answer alone truncates mid-response.
+    max-tokens: 16000
+    # Advisory pacing the model can see. Minimum accepted by the API is 20000.
+    task-budget-tokens: 24000
+    prompt-cache-ttl: 1h
+    # NOTE: temperature / top_p / top_k and thinking.budget_tokens are NOT configurable here.
+    # All four return HTTP 400 on this model. Behaviour is steered by prompt and effort only.
+
+  budget:
+    # The only true stop (FR-020). Checked between agent turns; exhaustion raises
+    # BudgetExceededException, surfaced as an explicit error rather than a truncated answer.
+    max-wall-clock-ms: 20000
+    max-agent-iterations: 8
+    max-total-tokens: 60000
+
+  audit:
+    retention-years: 6
+
+logging:
+  # Structured JSON with PHI redacted at the appender (Gate 3). See logback-spring.xml.
+  config: classpath:logback-spring.xml
+  level:
+    root: INFO
+    com.example.eligibility: INFO
+    # HAPI request logging would echo member identifiers into operational logs.
+    ca.uhn.fhir: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never

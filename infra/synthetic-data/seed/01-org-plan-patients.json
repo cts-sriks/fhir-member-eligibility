@@ -1,0 +1,202 @@
+{
+  "resourceType": "Bundle",
+  "id": "seed-01-org-plan-patients",
+  "type": "transaction",
+  "meta": {
+    "tag": [
+      {
+        "system": "http://example.org/tags",
+        "code": "synthetic",
+        "display": "SYNTHETIC DATA — no real member information. Safe for development and CI."
+      }
+    ]
+  },
+  "entry": [
+    {
+      "fullUrl": "Organization/payer-example-health",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "payer-example-health",
+        "identifier": [{ "system": "http://example.org/payer", "value": "EXH" }],
+        "active": true,
+        "name": "Example Health Plan"
+      },
+      "request": { "method": "PUT", "url": "Organization/payer-example-health" }
+    },
+    {
+      "fullUrl": "Organization/payer-other-health",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "payer-other-health",
+        "identifier": [{ "system": "http://example.org/payer", "value": "OTH" }],
+        "active": true,
+        "name": "Other Health Plan"
+      },
+      "request": { "method": "PUT", "url": "Organization/payer-other-health" }
+    },
+    {
+      "fullUrl": "InsurancePlan/plan-ppo-gold-2026",
+      "resource": {
+        "resourceType": "InsurancePlan",
+        "id": "plan-ppo-gold-2026",
+        "identifier": [{ "system": "http://example.org/plan", "value": "PPO-GOLD-2026" }],
+        "status": "active",
+        "name": "Gold PPO 2026",
+        "ownedBy": { "reference": "Organization/payer-example-health" }
+      },
+      "request": { "method": "PUT", "url": "InsurancePlan/plan-ppo-gold-2026" }
+    },
+
+    {
+      "fullUrl": "Patient/pat-delgado-maria",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-delgado-maria",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10023481" }],
+        "active": true,
+        "name": [{ "family": "Delgado", "given": ["Maria"] }],
+        "gender": "female",
+        "birthDate": "1979-04-12"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-delgado-maria" }
+    },
+
+    {
+      "fullUrl": "Patient/pat-nguyen-linh",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-nguyen-linh",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10044001" }],
+        "active": true,
+        "name": [{ "family": "Nguyen", "given": ["Linh"] }],
+        "gender": "female",
+        "birthDate": "1988-03-02"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-nguyen-linh" }
+    },
+    {
+      "fullUrl": "Patient/pat-nguyen-binh",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-nguyen-binh",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10044002" }],
+        "active": true,
+        "name": [{ "family": "Nguyen", "given": ["Binh"] }],
+        "gender": "male",
+        "birthDate": "1988-03-02"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-nguyen-binh" }
+    },
+    {
+      "fullUrl": "Patient/pat-nguyen-thanh",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-nguyen-thanh",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10044003" }],
+        "active": true,
+        "name": [{ "family": "Nguyen", "given": ["Thanh"] }],
+        "gender": "male",
+        "birthDate": "1972-11-19"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-nguyen-thanh" }
+    },
+
+    {
+      "fullUrl": "Patient/pat-okafor-ada",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-okafor-ada",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10055001" }],
+        "active": true,
+        "name": [{ "family": "Okafor", "given": ["Ada"] }],
+        "gender": "female",
+        "birthDate": "1990-07-30"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-okafor-ada" }
+    },
+
+    {
+      "fullUrl": "Patient/pat-schmidt-jonas",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-schmidt-jonas",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10066001" }],
+        "active": true,
+        "name": [{ "family": "Schmidt", "given": ["Jonas"] }],
+        "gender": "male",
+        "birthDate": "1965-02-08"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-schmidt-jonas" }
+    },
+
+    {
+      "fullUrl": "Patient/pat-ferreira-lucas",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-ferreira-lucas",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10077001" }],
+        "active": true,
+        "name": [{ "family": "Ferreira", "given": ["Lucas"] }],
+        "gender": "male",
+        "birthDate": "1983-09-25"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-ferreira-lucas" }
+    },
+    {
+      "fullUrl": "Patient/pat-haddad-noor",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-haddad-noor",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10088001" }],
+        "active": true,
+        "name": [{ "family": "Haddad", "given": ["Noor"] }],
+        "gender": "female",
+        "birthDate": "1995-12-03"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-haddad-noor" }
+    },
+    {
+      "fullUrl": "Patient/pat-kowalski-eva",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-kowalski-eva",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10099002" }],
+        "active": true,
+        "name": [{ "family": "Kowalski", "given": ["Eva"] }],
+        "gender": "female",
+        "birthDate": "1977-06-14"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-kowalski-eva" }
+    },
+    {
+      "fullUrl": "Patient/pat-tanaka-hiro",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-tanaka-hiro",
+        "identifier": [{ "system": "http://example.org/member", "value": "M10111001" }],
+        "active": true,
+        "name": [{ "family": "Tanaka", "given": ["Hiro"] }],
+        "gender": "male",
+        "birthDate": "1958-01-21"
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-tanaka-hiro" }
+    },
+
+    {
+      "fullUrl": "Patient/pat-schmidt-mila",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-schmidt-mila",
+        "_comment": "Dependent with NO member identifier of her own — reachable only via the subscriber. Exercises the newborn/dependent edge case.",
+        "active": true,
+        "name": [{ "family": "Schmidt", "given": ["Mila"] }],
+        "gender": "female",
+        "birthDate": "2026-02-14",
+        "link": [
+          { "other": { "reference": "Patient/pat-schmidt-jonas" }, "type": "seealso" }
+        ]
+      },
+      "request": { "method": "PUT", "url": "Patient/pat-schmidt-mila" }
+    }
+  ]
+}

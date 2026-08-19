@@ -12,3 +12,42 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# --- Secrets. Nothing in this block may ever be committed. -------------------
+# The audit store credentials and the Anthropic API key are environment-supplied
+# (constitution Operational Constraints). These patterns exist so an accidental
+# local file cannot become a commit.
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*.pem
+local-secrets.*
+**/application-local.yml
+**/application-local.yaml
+infra/sql-server/*-secrets.sql
+
+# --- Java / Maven ------------------------------------------------------------
+target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+dependency-reduced-pom.xml
+
+# --- Node / frontend ---------------------------------------------------------
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# --- Logs and temp -----------------------------------------------------------
+*.log
+logs/
+*.tmp

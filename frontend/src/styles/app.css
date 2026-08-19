@@ -1,0 +1,783 @@
+@import './tokens.css';
+
+/* ---------------------------------------------------------------- base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--c-paper);
+  color: var(--c-ink-900);
+  font-family: var(--f-sans);
+  font-size: var(--t-base);
+  /* Read aloud from, so lines need room. */
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible focus everywhere. This tool is used at speed and often keyboard-only — a rep tabbing
+   through a form must always know where they are. */
+:where(a, button, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--c-accent-600);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* ---------------------------------------------------------------- shell */
+
+.app {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-4) var(--s-7);
+}
+
+.app__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--c-ink-200);
+}
+
+.app__title {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.app__subtitle {
+  margin: var(--s-1) 0 0;
+  color: var(--c-ink-500);
+  font-size: var(--t-sm);
+}
+
+/* Synthetic-data notice. Deliberately conspicuous: nobody should ever be unsure whether the record on
+   screen belongs to a real person. */
+.badge-synthetic {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-3);
+  border: 1px dashed var(--c-warn-br);
+  border-radius: 999px;
+  background: var(--c-warn-bg);
+  color: var(--c-warn-fg);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.layout {
+  display: grid;
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+  grid-template-columns: minmax(18rem, 22rem) 1fr;
+  align-items: start;
+}
+
+@media (max-width: 56rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- card */
+
+.card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-ink-200);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--s-5);
+}
+
+.card__title {
+  margin: 0 0 var(--s-4);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-ink-500);
+}
+
+/* ---------------------------------------------------------------- form */
+
+.field {
+  display: block;
+  margin-bottom: var(--s-4);
+}
+
+.field__label {
+  display: block;
+  margin-bottom: var(--s-1);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--c-ink-700);
+}
+
+.field__input {
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-ink-200);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-ink-900);
+  font-family: inherit;
+  font-size: var(--t-base);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+/* Identifiers and dates get tabular figures so a mistyped digit is easier to spot. */
+.field__input--code {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.field__input:hover {
+  border-color: var(--c-ink-400);
+}
+
+.field__input:focus {
+  border-color: var(--c-accent-600);
+  box-shadow: var(--ring);
+  outline: none;
+}
+
+.field__hint {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-xs);
+  color: var(--c-ink-500);
+}
+
+/* Marks a field as not required. Carries the word rather than only a colour or a missing asterisk,
+   which is invisible to a screen reader and to anyone who cannot pick out the difference. */
+.field__optional {
+  margin-left: var(--s-1);
+  font-weight: 400;
+  font-size: var(--t-xs);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--c-ink-500);
+}
+
+/* "or" separator between the two ways to identify a member. */
+.divider-or {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+  color: var(--c-ink-400);
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.divider-or::before,
+.divider-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--c-ink-200);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--c-accent-600);
+  color: #fff;
+  font-family: inherit;
+  font-size: var(--t-base);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--c-accent-700);
+}
+
+.btn:disabled {
+  background: var(--c-ink-200);
+  color: var(--c-ink-400);
+  cursor: not-allowed;
+}
+
+@media (prefers-color-scheme: dark) {
+  .btn {
+    color: #0d1116;
+  }
+}
+
+/* Criteria-insufficiency notice. Advisory, not an error: nothing has gone wrong, the rep simply has
+   not given enough to identify anyone yet (FR-008). */
+.notice {
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  margin-bottom: var(--s-4);
+  border: 1px solid var(--c-info-br);
+  border-radius: var(--r-sm);
+  background: var(--c-info-bg);
+  color: var(--c-info-fg);
+  font-size: var(--t-sm);
+}
+
+.notice--error {
+  border-color: var(--c-stop-br);
+  background: var(--c-stop-bg);
+  color: var(--c-stop-fg);
+}
+
+.notice__glyph {
+  flex: none;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- outcome */
+
+/*
+ * The determination banner. Four things distinguish each outcome, and only one of them is colour:
+ * the glyph, the headline text, the left border weight, and the tint. Remove colour entirely and the
+ * screen still reads correctly.
+ */
+.outcome {
+  display: flex;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border: 1px solid;
+  border-left-width: 5px;
+  border-radius: var(--r-md);
+  margin-bottom: var(--s-5);
+}
+
+.outcome__glyph {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: currentColor;
+  font-size: var(--t-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* The glyph mark inherits the tint so it stays legible against the filled circle. */
+.outcome__mark {
+  color: var(--c-surface);
+}
+
+.outcome__headline {
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.outcome__detail {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-sm);
+}
+
+.outcome--ok {
+  border-color: var(--c-ok-br);
+  background: var(--c-ok-bg);
+  color: var(--c-ok-fg);
+}
+
+.outcome--stop {
+  border-color: var(--c-stop-br);
+  background: var(--c-stop-bg);
+  color: var(--c-stop-fg);
+}
+
+.outcome--warn {
+  border-color: var(--c-warn-br);
+  background: var(--c-warn-bg);
+  color: var(--c-warn-fg);
+}
+
+.outcome--info {
+  border-color: var(--c-info-br);
+  background: var(--c-info-bg);
+  color: var(--c-info-fg);
+}
+
+/* ---------------------------------------------------------------- meta */
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  padding: var(--s-3) 0;
+  margin: 0 0 var(--s-4);
+  border-top: 1px solid var(--c-ink-200);
+  border-bottom: 1px solid var(--c-ink-200);
+  font-size: var(--t-sm);
+  color: var(--c-ink-500);
+}
+
+.meta__label {
+  font-weight: 600;
+  color: var(--c-ink-700);
+}
+
+.meta__value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- table */
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--c-ink-200);
+  border-radius: var(--r-md);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+}
+
+.table th {
+  text-align: left;
+  padding: var(--s-3);
+  background: var(--c-ink-100);
+  color: var(--c-ink-700);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--s-3);
+  border-top: 1px solid var(--c-ink-200);
+  vertical-align: top;
+}
+
+.table td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- pills */
+
+.pill {
+  display: inline-block;
+  padding: 1px var(--s-2);
+  border: 1px solid var(--c-ink-200);
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill--primary {
+  border-color: var(--c-accent-600);
+  color: var(--c-accent-700);
+  background: var(--c-accent-100);
+}
+
+/* "open-ended" is set as a word, never an empty cell. An absent end date means still in force, and a
+   blank could be read either way (FR-004). */
+.pill--openended {
+  border-style: dashed;
+  color: var(--c-ink-500);
+}
+
+/* Status pills reuse the outcome palette so a covered service and covered coverage read alike. */
+.pill--ok {
+  border-color: var(--c-ok-br);
+  background: var(--c-ok-bg);
+  color: var(--c-ok-fg);
+}
+
+.pill--stop {
+  border-color: var(--c-stop-br);
+  background: var(--c-stop-bg);
+  color: var(--c-stop-fg);
+}
+
+.pill--info {
+  border-color: var(--c-info-br);
+  background: var(--c-info-bg);
+  color: var(--c-info-fg);
+}
+
+/*
+ * Network affiliation, and the reason it is a pill rather than a table cell.
+ *
+ * In-network and out-of-network amounts differ by multiples, so a figure quoted without its network is
+ * a figure quoted wrongly (FR-022). Out-of-network is deliberately the visually louder of the two, and
+ * an unstated network is set dashed and italic like an unavailable amount — because that is what it is.
+ */
+.pill--net-in_network {
+  border-color: var(--c-accent-600);
+  color: var(--c-accent-700);
+  background: var(--c-accent-100);
+}
+
+.pill--net-out_of_network {
+  border-color: var(--c-warn-br);
+  background: var(--c-warn-bg);
+  color: var(--c-warn-fg);
+}
+
+.pill--net-unknown {
+  border-style: dashed;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--c-ink-500);
+}
+
+/* ---------------------------------------------------------------- benefit detail */
+
+.benefit {
+  border-left: 3px solid var(--c-ink-200);
+}
+
+.benefit--ok {
+  border-left-color: var(--c-ok-br);
+}
+
+.benefit--stop {
+  border-left-color: var(--c-stop-br);
+}
+
+.benefit--info {
+  border-left-color: var(--c-info-br);
+}
+
+.benefit__code {
+  font-family: var(--f-mono);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--c-ink-500);
+}
+
+.benefit__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+/* Balances are stamped with their own time, not the coverage as-of time. They are computed overnight,
+   so a deductible does not include today's claims (FR-023). */
+.benefit__asof {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-xs);
+  color: var(--c-ink-500);
+}
+
+.terms {
+  margin: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.terms__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--c-ink-100);
+}
+
+.terms__row dt {
+  font-size: var(--t-sm);
+  color: var(--c-ink-500);
+}
+
+.terms__row dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* ---------------------------------------------------------------- money */
+
+/*
+ * The FR-024 rendering rule, in CSS.
+ *
+ * An unavailable amount is set in italic words, never a numeral, dash, or blank. A dash reads as zero
+ * to a rep skimming a column, and telling a member a service is free when nobody knows the price is
+ * the exact failure this whole type system exists to prevent.
+ */
+.money {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--f-mono);
+}
+
+.money--unavailable {
+  font-family: var(--f-sans);
+  font-style: italic;
+  color: var(--c-ink-500);
+}
+
+/* Marks a figure computed from two recorded values, so it is never mistaken for one read from the
+   source. It must always appear alongside its inputs. */
+.money__derived {
+  margin-left: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--c-accent-100);
+  color: var(--c-accent-700);
+  font-family: var(--f-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 0.25em;
+}
+
+/* ---------------------------------------------------------------- candidates */
+
+.candidates {
+  list-style: none;
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.candidate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--c-ink-200);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+}
+
+.candidate__name {
+  font-weight: 600;
+}
+
+.candidate__facts {
+  font-family: var(--f-mono);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-ink-500);
+}
+
+/* ---------------------------------------------------------------- sources */
+
+.sources {
+  margin-top: var(--s-5);
+  border: 1px solid var(--c-ink-200);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.sources > summary {
+  padding: var(--s-3) var(--s-4);
+  cursor: pointer;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--c-ink-700);
+}
+
+.sources__list {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-4);
+  list-style: none;
+  display: grid;
+  gap: var(--s-2);
+  font-family: var(--f-mono);
+  font-size: var(--t-xs);
+  color: var(--c-ink-500);
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.disclaimer {
+  margin-top: var(--s-5);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--c-ink-200);
+  font-size: var(--t-xs);
+  color: var(--c-ink-500);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 14rem;
+  padding: var(--s-6);
+  border: 1px dashed var(--c-ink-200);
+  border-radius: var(--r-lg);
+  text-align: center;
+  color: var(--c-ink-400);
+  font-size: var(--t-sm);
+}
+
+/* Screen-reader-only text, used to carry status wording that colour alone would otherwise imply. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------- mode tabs */
+
+/*
+ * Query Mode and Agent Mode reach the same determination engine, so the toggle changes how a question is
+ * asked and never what the answer is (FR-003). Side-by-side tabs rather than separate pages, so that
+ * parity is something a representative can check in a few seconds.
+ */
+.modes {
+  display: flex;
+  gap: var(--s-1);
+  margin-bottom: var(--s-4);
+  border-bottom: 1px solid var(--c-ink-200);
+}
+
+.modes__tab {
+  padding: var(--s-2) var(--s-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--c-ink-500);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modes__tab:hover {
+  color: var(--c-ink-900);
+}
+
+/* Weight and underline carry the selection, not colour alone — the tint is a third cue, not the only one. */
+.modes__tab--active {
+  border-bottom-color: var(--c-accent-600);
+  color: var(--c-accent-700);
+}
+
+.modes__tab:focus-visible {
+  outline: 2px solid var(--c-accent-600);
+  outline-offset: -2px;
+}
+
+/* ------------------------------------------------------------- agent answer */
+
+.field__textarea {
+  min-height: 6rem;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+/*
+ * The agent's prose. white-space: pre-wrap preserves the model's own line breaks and list layout, which
+ * carry meaning — a run-together paragraph of coverage facts is markedly harder to read aloud to someone
+ * waiting on the phone.
+ */
+.answer {
+  margin: var(--s-4) 0;
+  padding: var(--s-4);
+  border: 1px solid var(--c-ink-200);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+/* ---------------------------------------------------------------- citations */
+
+.citations {
+  margin: var(--s-4) 0;
+}
+
+.citations__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-ink-500);
+}
+
+.citations__count {
+  padding: 0 var(--s-2);
+  border-radius: 999px;
+  background: var(--c-ink-100);
+  color: var(--c-ink-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.citations__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.citations__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  border: 1px solid var(--c-ink-100);
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+}
+
+.citations__id {
+  font-family: var(--f-mono);
+  font-size: var(--t-xs);
+}
+
+.citations__time {
+  margin-left: auto;
+  color: var(--c-ink-500);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.pill--src-patient {
+  border-color: var(--c-accent-600);
+  color: var(--c-accent-700);
+  background: var(--c-accent-100);
+}
+
+.pill--src-coverage,
+.pill--src-coverage_eligibility_response {
+  border-color: var(--c-ink-200);
+  color: var(--c-ink-500);
+}

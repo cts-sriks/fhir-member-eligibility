@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+  "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+  "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  A deliberately small ruleset. Spotless already owns formatting, so Checkstyle here covers only
+  semantic hazards specific to this feature's risks. A kitchen-sink config would produce noise that
+  trains reviewers to ignore it.
+-->
+<module name="Checker">
+  <property name="severity" value="error"/>
+  <property name="fileExtensions" value="java"/>
+
+  <!-- PHI containment (Gate 3, FR-032). Console output bypasses the redacting appender entirely. -->
+  <module name="RegexpSingleline">
+    <property name="format" value="System\.(out|err)\.print"/>
+    <property name="message" value="Console output bypasses the PHI-redacting log appender (Gate 3). Use a logger."/>
+  </module>
+  <module name="RegexpSingleline">
+    <property name="format" value="printStackTrace\(\)"/>
+    <property name="message" value="printStackTrace writes to stderr unredacted (Gate 3). Log the exception instead."/>
+  </module>
+
+  <!-- FR-024: an unavailable monetary amount must never become zero. These are the idioms that do it. -->
+  <module name="RegexpSingleline">
+    <property name="format" value="\.orElse\(\s*(BigDecimal\.ZERO|0|0L|0\.0)\s*\)"/>
+    <property name="message" value="Defaulting an absent value to zero violates FR-024. Report it as unavailable."/>
+  </module>
+
+  <module name="TreeWalker">
+    <!-- Deprecated date/time types leak ambiguous zone handling into as-of timestamps (FR-005, FR-023). -->
+    <module name="IllegalImport">
+      <property name="illegalPkgs" value="sun, com.sun"/>
+      <property name="illegalClasses" value="java.util.Date, java.sql.Date, java.util.Calendar, java.text.SimpleDateFormat"/>
+    </module>
+    <module name="IllegalCatch">
+      <property name="illegalClassNames" value="java.lang.Throwable, java.lang.Error"/>
+    </module>
+    <!-- A swallowed exception in the audit path means an inquiry with no audit record (FR-030). -->
+    <module name="EmptyCatchBlock">
+      <property name="exceptionVariableName" value="expected|ignored"/>
+    </module>
+    <module name="EqualsHashCode"/>
+    <module name="StringLiteralEquality"/>
+    <module name="MissingSwitchDefault"/>
+    <module name="FallThrough"/>
+    <module name="UnusedImports"/>
+    <module name="OneTopLevelClass"/>
+  </module>
+</module>

@@ -1,0 +1,32 @@
+# Keep build context minimal and keep secrets out of images.
+.git/
+.github/
+.claude/
+.specify/
+specs/
+docs/
+
+# Never copy credentials into an image layer.
+.env
+.env.*
+*.pfx
+*.key
+*.pem
+local-secrets.*
+**/application-local.yml
+**/application-local.yaml
+
+# Build output — rebuilt inside the image.
+target/
+node_modules/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+
+*.log
+logs/
+*.tmp
+Thumbs.db
+.DS_Store

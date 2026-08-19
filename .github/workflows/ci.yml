@@ -1,0 +1,87 @@
+name: CI
+
+# Deliberately does NOT run the eval suite. Evals make real model calls, so running them on every push
+# would spend tokens continuously — which constitution Principle VII makes a defect, not an annoyance.
+# Prompt, model, tool-schema, and tool-description changes must run `-Peval` and report before/after
+# numbers (Principle IV); that is a reviewer obligation, enforced in review rather than here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      # Testcontainers pulls the SQL Server image, which requires accepting the EULA explicitly.
+      ACCEPT_EULA: "Y"
+      MSSQL_ACCEPT_EULA: "Y"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+
+      - name: Unit and architecture tests
+        # Runs first and needs no Docker. The ArchUnit rules are gate enforcement for two
+        # NON-NEGOTIABLE constitution principles, so a failure here is not a style nit.
+        run: mvn -B -f backend/pom.xml test
+
+      - name: Integration tests (Testcontainers)
+        run: mvn -B -f backend/pom.xml verify -DskipUnitTests=false
+
+      - name: Format check
+        run: mvn -B -f backend/pom.xml spotless:check
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b --noEmit
+      - run: npm test
+
+  secret-scan:
+    # The audit-store credentials and the Anthropic API key are environment-supplied. This is the
+    # backstop for the case where one lands in a file despite .gitignore.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject committed credentials
+        run: |
+          set -euo pipefail
+          # Connection strings carrying an inline password, and obvious key material.
+          if git grep -nIE '(Password=[^;$"]+|password[[:space:]]*=[[:space:]]*["'"'"'][^"'"'"']{4,})' \
+               -- ':!*.md' ':!.github/workflows/*' > /tmp/hits 2>/dev/null; then
+            echo "Possible committed credential:" >&2
+            cat /tmp/hits >&2
+            exit 1
+          fi
+          if git grep -nIE 'sk-ant-[A-Za-z0-9_-]{8,}' > /tmp/keys 2>/dev/null; then
+            echo "Possible committed Anthropic API key:" >&2
+            cat /tmp/keys >&2
+            exit 1
+          fi
+          echo "no committed credentials found"

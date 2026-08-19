@@ -1,0 +1,561 @@
+openapi: 3.1.0
+info:
+  title: Member Eligibility Search API
+  version: 1.0.0
+  description: |
+    Rep-facing HTTP contract for FHIR member eligibility search in Query Mode and Agent Mode.
+
+    Read-only with respect to member, coverage, benefit, and accumulator data. Every endpoint that
+    touches member data writes an audit record before responding (FR-030).
+
+    Two rules apply to every response body and are load-bearing rather than cosmetic:
+
+    1. A monetary amount that is not recorded in the source is serialized as
+       `{"available": false}` — never as `0`. Rendering an unavailable amount as zero is an
+       FR-024 violation (see data-model.md, MonetaryAmount).
+    2. `outcome` distinguishes six states that must never be collapsed. In particular
+       `NO_MEMBER_MATCH` is not `COVERAGE_INACTIVE`: the first means "we could not find this
+       person", the second means "we found them and they are not covered".
+
+servers:
+  - url: /api/v1
+    description: Internal network only; not internet-exposed
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Query Mode
+    description: Structured eligibility lookup (User Story 1)
+  - name: Agent Mode
+    description: Conversational eligibility inquiry (User Story 2)
+  - name: Audit
+    description: Inquiry trace and audit retrieval (User Story 3)
+
+paths:
+  /eligibility/search:
+    post:
+      tags: [Query Mode]
+      operationId: searchEligibility
+      summary: Structured coverage and benefit lookup
+      description: |
+        Resolves search criteria to zero, one, or many members and returns a determination.
+
+        Rejects underspecified criteria with 422 rather than executing a broad search (FR-008).
+        When several members match, coverage detail is withheld until one is selected (FR-009):
+        the response carries `outcome: MULTIPLE_MEMBER_MATCH`, a populated `matchedMembers` list,
+        and empty `coverages`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchRequest' }
+      responses:
+        '200':
+          description: Determination produced. Inspect `outcome` — a 200 does not imply coverage.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Determination' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/OutOfScope' }
+        '422': { $ref: '#/components/responses/InsufficientCriteria' }
+        '502': { $ref: '#/components/responses/SourceUnavailable' }
+        '504': { $ref: '#/components/responses/SourceTimeout' }
+
+  /eligibility/inquiries:
+    post:
+      tags: [Agent Mode]
+      operationId: createAgentInquiry
+      summary: Submit a natural-language eligibility question
+      description: |
+        Starts an Agent Mode inquiry. Returns `202` with an inquiry identifier; consume the result
+        by streaming `/eligibility/inquiries/{inquiryId}/stream`.
+
+        Asynchronous because an agent turn can span several tool calls and the SPA renders progress
+        incrementally. The declared budget (FR-020) is applied per inquiry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentInquiryRequest' }
+      responses:
+        '202':
+          description: Inquiry accepted and running.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InquiryAccepted' }
+        '400':
+          description: Question empty or beyond the maximum accepted length.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /eligibility/inquiries/{inquiryId}:
+    get:
+      tags: [Agent Mode]
+      operationId: getAgentInquiry
+      summary: Retrieve the current state of an Agent Mode inquiry
+      parameters:
+        - $ref: '#/components/parameters/InquiryId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentInquiryState' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/OutOfScope' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /eligibility/inquiries/{inquiryId}/stream:
+    get:
+      tags: [Agent Mode]
+      operationId: streamAgentInquiry
+      summary: Stream agent progress and the final answer
+      description: |
+        Server-Sent Events. Event types:
+
+        | Event | Payload | Meaning |
+        |---|---|---|
+        | `progress` | `{step, detail}` | A retrieval or reasoning step completed |
+        | `clarification` | `{question}` | The agent needs disambiguation (FR-016); inquiry is now `AWAITING_CLARIFICATION` |
+        | `determination` | `Determination` | Final answer with citations |
+        | `error` | `Problem` | Terminal failure, including budget overrun and safety refusal |
+
+        A `determination` or `error` event is always the last event on the stream.
+      parameters:
+        - $ref: '#/components/parameters/InquiryId'
+      responses:
+        '200':
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /eligibility/inquiries/{inquiryId}/clarification:
+    post:
+      tags: [Agent Mode]
+      operationId: answerClarification
+      summary: Answer the agent's clarifying question
+      description: Resumes an inquiry in `AWAITING_CLARIFICATION` (FR-016).
+      parameters:
+        - $ref: '#/components/parameters/InquiryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer: { type: string, maxLength: 2000 }
+                selectedMemberId:
+                  type: string
+                  description: Set when the clarification was a member-disambiguation prompt.
+      responses:
+        '202':
+          description: Answer accepted; inquiry resumed.
+        '409':
+          description: Inquiry is not awaiting clarification.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audit/inquiries/{inquiryId}:
+    get:
+      tags: [Audit]
+      operationId: getInquiryTrace
+      summary: Retrieve an inquiry's full trace and audit record
+      description: |
+        Returns the audit record and complete trace without re-executing the inquiry (FR-033).
+        Requires the auditor role — a rep cannot read traces.
+
+        Includes inquiries that failed or were abandoned, with their point of failure (FR-034);
+        an absent record is precisely the gap this endpoint exists to close.
+      parameters:
+        - $ref: '#/components/parameters/InquiryId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditBundle' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: Caller lacks the auditor role.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Issued by the organization's identity provider. Carries rep identity and payer scope.
+
+  parameters:
+    InquiryId:
+      name: inquiryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthenticated:
+      description: Missing or invalid credentials (FR-029).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    OutOfScope:
+      description: |
+        The member is outside the rep's authorized payer scope. Rejected and recorded (FR-035).
+        The body carries no member data — that would defeat the purpose of the rejection.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: No such inquiry, or not visible to this caller.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InsufficientCriteria:
+      description: |
+        Criteria cannot identify a member (FR-008). `missingCriteria` names what is required;
+        no search was executed.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  missingCriteria:
+                    type: array
+                    items: { type: string }
+                    example: ["birthDate"]
+    SourceUnavailable:
+      description: |
+        The eligibility repository is unreachable (FR-036). No cached, stale, or partial data is
+        returned — an unavailable source produces an error, never a determination.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SourceTimeout:
+      description: The eligibility repository exceeded its timeout (FR-036). Retries were bounded (FR-037).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    SearchRequest:
+      type: object
+      required: [serviceDate]
+      properties:
+        memberId: { type: string }
+        familyName: { type: string }
+        givenName: { type: string }
+        birthDate: { type: string, format: date }
+        payerId: { type: string }
+        serviceDate:
+          type: string
+          format: date
+          description: The date coverage is evaluated against.
+        serviceCode:
+          $ref: '#/components/schemas/ServiceCode'
+          description: Optional. When present, benefit detail is returned (FR-011, FR-021).
+        selectedMemberId:
+          type: string
+          description: Resolves a prior MULTIPLE_MEMBER_MATCH to a single member (FR-009).
+
+    AgentInquiryRequest:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 4000 }
+
+    InquiryAccepted:
+      type: object
+      required: [inquiryId, status]
+      properties:
+        inquiryId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/InquiryStatus' }
+
+    InquiryStatus:
+      type: string
+      enum: [SUBMITTED, RESOLVING, AWAITING_MEMBER_SELECTION, AWAITING_CLARIFICATION, COMPLETED, FAILED, REJECTED]
+
+    AgentInquiryState:
+      type: object
+      required: [inquiryId, status]
+      properties:
+        inquiryId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/InquiryStatus' }
+        clarificationQuestion: { type: string }
+        determination: { $ref: '#/components/schemas/Determination' }
+        problem: { $ref: '#/components/schemas/Problem' }
+
+    Determination:
+      type: object
+      required: [inquiryId, mode, outcome, evaluatedDate, coverageAsOf, references, informationalDisclaimer]
+      properties:
+        inquiryId: { type: string, format: uuid }
+        mode: { type: string, enum: [QUERY, AGENT] }
+        outcome: { $ref: '#/components/schemas/DeterminationOutcome' }
+        evaluatedDate:
+          type: string
+          format: date
+          description: |
+            The absolute date evaluated. In Agent Mode this is the resolution of any relative
+            reference in the question, echoed so the rep can confirm the interpretation (FR-017).
+        coverageAsOf:
+          type: string
+          format: date-time
+          description: As-of time of the coverage information (FR-005).
+        matchedMembers:
+          type: array
+          items: { $ref: '#/components/schemas/MemberSummary' }
+          description: Populated for MULTIPLE_MEMBER_MATCH so the rep can choose (FR-009).
+        coverages:
+          type: array
+          items: { $ref: '#/components/schemas/Coverage' }
+          description: Ordered by precedence; empty for MULTIPLE_MEMBER_MATCH.
+        benefits:
+          type: array
+          items: { $ref: '#/components/schemas/Benefit' }
+        accumulators:
+          type: array
+          items: { $ref: '#/components/schemas/Accumulator' }
+        narrative:
+          type: string
+          description: |
+            Agent Mode's plain-language answer. Presentation only — `outcome` and the typed fields
+            are the source of truth, never this string.
+        unavailableReason:
+          type: string
+          description: Required when outcome is INDETERMINATE — states what is missing (FR-013).
+        references:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SourceRecordRef' }
+          description: |
+            Never empty. A determination that cannot cite its supporting records cannot be
+            constructed (SC-007).
+        informationalDisclaimer:
+          type: string
+          description: Required (FR-006). A determination is informational and not a payment guarantee.
+
+    DeterminationOutcome:
+      type: string
+      description: |
+        The six FR-004 states, which must never be collapsed into one another.
+      enum:
+        - NO_MEMBER_MATCH
+        - MULTIPLE_MEMBER_MATCH
+        - NO_COVERAGE_ON_RECORD
+        - COVERAGE_ACTIVE
+        - COVERAGE_INACTIVE
+        - INDETERMINATE
+
+    MemberSummary:
+      type: object
+      required: [memberId, familyName, givenName, birthDate]
+      description: Minimum-necessary fields to disambiguate candidates — no coverage or clinical data.
+      properties:
+        memberId: { type: string }
+        familyName: { type: string }
+        givenName: { type: string }
+        birthDate: { type: string, format: date }
+        gender: { type: string, enum: [MALE, FEMALE, OTHER, UNKNOWN] }
+
+    Coverage:
+      type: object
+      required: [coverageId, status, periodStart, planId, planName, payerName, precedence, network]
+      properties:
+        coverageId: { type: string }
+        status: { type: string, enum: [ACTIVE, CANCELLED, DRAFT, ENTERED_IN_ERROR] }
+        periodStart: { type: string, format: date }
+        periodEnd:
+          type: string
+          format: date
+          description: Absent for open-ended coverage.
+        planId: { type: string }
+        planName: { type: string }
+        groupNumber: { type: string }
+        payerName: { type: string }
+        subscriberRelationship: { type: string, enum: [SELF, SPOUSE, CHILD, OTHER] }
+        precedence: { type: integer, minimum: 1, description: Lower is primary (FR-026). }
+        network: { $ref: '#/components/schemas/NetworkAffiliation' }
+
+    NetworkAffiliation:
+      type: string
+      enum: [IN_NETWORK, OUT_OF_NETWORK, UNKNOWN]
+      description: Which network quoted amounts apply to (FR-022).
+
+    ServiceCode:
+      type: object
+      required: [system, code]
+      properties:
+        system: { type: string, example: "http://www.ama-assn.org/go/cpt" }
+        code: { type: string, example: "70551" }
+        display: { type: string }
+
+    Benefit:
+      type: object
+      required: [coverageId, service, covered, network, priorAuthorizationRequired, asOf]
+      properties:
+        coverageId:
+          type: string
+          description: Identifies which coverage's benefits are quoted (FR-026).
+        service: { $ref: '#/components/schemas/ServiceCode' }
+        covered:
+          type: string
+          enum: [COVERED, NOT_COVERED, UNDETERMINED]
+          description: NOT_COVERED is distinct from benefit detail being unavailable (FR-025).
+        network: { $ref: '#/components/schemas/NetworkAffiliation' }
+        copay: { $ref: '#/components/schemas/MonetaryAmount' }
+        coinsuranceRatePercent: { type: number, minimum: 0, maximum: 100 }
+        priorAuthorizationRequired: { type: string, enum: [YES, NO, UNKNOWN] }
+        asOf: { type: string, format: date-time }
+
+    MonetaryAmount:
+      type: object
+      required: [available]
+      description: |
+        `available: false` means the amount is **not recorded in the source**. Clients MUST render
+        that as "not available" and MUST NOT display it as zero, a dash, or an empty cell (FR-024).
+        A recorded zero is `{"available": true, "amount": "0.00", "currency": "USD"}`.
+      properties:
+        available: { type: boolean }
+        amount:
+          type: string
+          description: Decimal string to avoid float rounding. Present iff `available` is true.
+          example: "40.00"
+        currency: { type: string, example: "USD" }
+        provenance:
+          type: string
+          enum: [RECORDED, DERIVED]
+          description: |
+            DERIVED appears only on `Accumulator.remaining`, and only when both `allowed` and
+            `used` are present. A DERIVED amount MUST be displayed alongside both of its inputs.
+
+    Accumulator:
+      type: object
+      required: [type, scope, planYearStart, planYearEnd, allowed, used, remaining, asOf]
+      properties:
+        type: { type: string, enum: [DEDUCTIBLE, OUT_OF_POCKET_MAX] }
+        scope: { type: string, enum: [INDIVIDUAL, FAMILY] }
+        planYearStart: { type: string, format: date }
+        planYearEnd: { type: string, format: date }
+        allowed: { $ref: '#/components/schemas/MonetaryAmount' }
+        used: { $ref: '#/components/schemas/MonetaryAmount' }
+        remaining:
+          $ref: '#/components/schemas/MonetaryAmount'
+          description: |
+            DERIVED from `allowed` minus `used` when both are present and share a currency;
+            otherwise `available: false`. Not carried forward across a plan-year boundary (FR-027).
+        asOf:
+          type: string
+          format: date-time
+          description: |
+            Balance as-of time, reported separately from `Determination.coverageAsOf` (FR-023)
+            because accumulators lag coverage data.
+
+    SourceRecordRef:
+      type: object
+      required: [resourceType, resourceId, retrievedAt]
+      properties:
+        resourceType:
+          type: string
+          enum: [PATIENT, COVERAGE, COVERAGE_ELIGIBILITY_RESPONSE, ORGANIZATION, INSURANCE_PLAN]
+        resourceId: { type: string }
+        versionId: { type: string }
+        retrievedAt: { type: string, format: date-time }
+
+    AuditBundle:
+      type: object
+      required: [audit, trace]
+      properties:
+        audit: { $ref: '#/components/schemas/AuditRecord' }
+        trace: { $ref: '#/components/schemas/InquiryTrace' }
+
+    AuditRecord:
+      type: object
+      required: [auditId, inquiryId, requester, occurredAt, mode, outcome, authorizationResult]
+      properties:
+        auditId: { type: string }
+        inquiryId: { type: string, format: uuid }
+        requester: { type: string }
+        occurredAt: { type: string, format: date-time }
+        mode: { type: string, enum: [QUERY, AGENT] }
+        submittedCriteriaOrQuestion: { type: string }
+        recordsAccessed:
+          type: array
+          items: { $ref: '#/components/schemas/SourceRecordRef' }
+        outcome: { $ref: '#/components/schemas/DeterminationOutcome' }
+        amountsQuoted:
+          type: array
+          items:
+            type: object
+            required: [label, amount, asOf]
+            properties:
+              label: { type: string }
+              amount: { $ref: '#/components/schemas/MonetaryAmount' }
+              asOf: { type: string, format: date-time }
+        authorizationResult: { type: string, enum: [GRANTED, DENIED_OUT_OF_SCOPE] }
+        entryHash: { type: string, description: Hash-chain entry for tamper evidence. }
+
+    InquiryTrace:
+      type: object
+      required: [inquiryId, steps, tokenUsage, elapsedMillis, terminalStatus]
+      properties:
+        inquiryId: { type: string, format: uuid }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [stepType, occurredAt]
+            properties:
+              stepType: { type: string, enum: [MODEL_CALL, TOOL_INVOCATION, BUDGET_CHECK] }
+              occurredAt: { type: string, format: date-time }
+              detail:
+                type: object
+                additionalProperties: true
+                description: PHI-redacted step detail. Full values live in the audit record.
+        tokenUsage:
+          type: object
+          required: [inputTokens, outputTokens]
+          properties:
+            inputTokens: { type: integer }
+            outputTokens: { type: integer }
+            cacheReadInputTokens:
+              type: integer
+              description: Recorded because a silent cache invalidation raises no error, only cost.
+            cacheCreationInputTokens: { type: integer }
+        elapsedMillis: { type: integer }
+        terminalStatus:
+          type: string
+          description: |
+            REFUSED (an API safety decline) is distinct from ABSTAINED (the agent correctly declining
+            to guess). Merging them would make SC-005 unmeasurable.
+          enum: [COMPLETED, ABSTAINED, BUDGET_EXCEEDED, SOURCE_UNAVAILABLE, REFUSED, UNAUTHORIZED, FAILED]
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details. Never carries member data.
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        inquiryId:
+          type: string
+          format: uuid
+          description: Correlates to the trace, so a failure is diagnosable without re-execution.
